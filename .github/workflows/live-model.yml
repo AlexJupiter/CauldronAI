@@ -1,0 +1,34 @@
+name: Live model verification
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/live-model.yml"
+      - "qa/live-model.mjs"
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --ignore-scripts --no-audit --no-fund
+      - name: Start Qwen3 4B with 4-bit public weights
+        run: |
+          docker run -d --name cauldron-runtime -p 127.0.0.1:1234:8080 \
+            ghcr.io/ggml-org/llama.cpp:server \
+            -hf Qwen/Qwen3-4B-GGUF:Q4_K_M --alias qwen3-4b-q4_k_m \
+            --host 0.0.0.0 --port 8080 -c 4096 -t 4 --jinja
+          for i in {1..100}; do
+            if curl -fsS http://127.0.0.1:1234/health >/dev/null 2>&1; then exit 0; fi
+            if [ "$(docker inspect -f '{{.State.Running}}' cauldron-runtime)" != true ]; then break; fi
+            sleep 3
+          done
+          docker logs --tail 40 cauldron-runtime
+          exit 1
+      - run: node qa/live-model.mjs
