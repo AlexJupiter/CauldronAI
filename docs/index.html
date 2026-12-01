@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#141219" />
+    <title>CauldronAI · Open-weight model workshop</title>
+    <meta
+      name="description"
+      content="Start from open weights, apply recipes, fork a model lineage and compare real evaluation runs in your own workspace."
+    />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <link rel="icon" href="./assets/mark.png" />
+    <link rel="stylesheet" href="./style.css" />
+    <script type="module" src="./app.mjs"></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header>
+      <div class="topbar">
+        <a class="brand" href="#discover" aria-label="CauldronAI home"
+          ><img
+            src="./assets/mark.png"
+            width="38"
+            height="38"
+            alt=""
+          />Cauldron<span>AI</span></a
+        >
+        <nav aria-label="Main navigation">
+          <a href="#discover">Discover</a><a href="#recipes">Recipes</a
+          ><a href="#chat">Chat</a>
+        </nav>
+        <a class="btn primary topmake" href="#base"
+          ><span aria-hidden="true">＋</span> Make a model</a
+        >
+      </div>
+    </header>
+    <main id="main" tabindex="-1">
+      <h1>CauldronAI</h1>
+      <p>Opening your model workshop…</p>
+    </main>
+    <footer>
+      <span class="footmark">CauldronAI</span
+      ><span>Open-weight model workshop</span
+      ><a href="https://github.com/AlexJupiter/CauldronAI">GitHub</a
+      ><button type="button" class="link" data-act="backup">
+        Export workspace</button
+      ><button type="button" class="link" data-act="import">
+        Import workspace
+      </button>
+    </footer>
+    <input id="importfile" type="file" accept=".json,application/json" hidden />
+    <div id="toast" role="status" aria-live="polite"></div>
+    <dialog id="dialog">
+      <div id="modal"></div>
+      <button class="dismiss" data-act="close" aria-label="Close dialog">
+        ×
+      </button>
+    </dialog>
+    <noscript
+      ><p>
+        Enable JavaScript to build model versions and run evaluations in
+        CauldronAI.
+      </p></noscript
+    >
+  </body>
+</html>
