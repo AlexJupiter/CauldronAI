@@ -34,7 +34,9 @@ const site = createServer(async (req, res) => {
 });
 await new Promise((r) => site.listen(0, "127.0.0.1", r));
 const origin = "http://127.0.0.1:" + site.address().port + "/CauldronAI/";
-const browser = await chromium.launch();
+const browser = await chromium.launch({
+  channel: process.env.QA_BROWSER_CHANNEL || undefined,
+});
 try {
   const page = await browser.newPage();
   const errors = [];
