@@ -20,6 +20,13 @@ jobs:
       - run: node --test
       - run: npm install --no-audit --no-fund --ignore-scripts
       - run: npm run build
+      - name: Version the Pages interface assets
+        run: |
+          npx --no-install esbuild docs/app.mjs --bundle --format=esm \
+            --external:./vendor/web-llm.js --outfile="docs/workshop-${GITHUB_SHA}.mjs"
+          mv docs/style.css "docs/style-${GITHUB_SHA}.css"
+          sed -i -e "s|./app.mjs|./workshop-${GITHUB_SHA}.mjs|" \
+            -e "s|./style.css|./style-${GITHUB_SHA}.css|" docs/index.html
       - run: node qa/browser.mjs
         env:
           QA_BROWSER_CHANNEL: chrome
