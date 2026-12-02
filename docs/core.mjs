@@ -8,7 +8,9 @@ export const models = {
     quant: "Amazon-FMR/Ergo",
     params: "1.1T · 55B active",
     inputs: "Text",
-    size: "626 GB · MXFP4",
+    baseGB: "2,220",
+    quantGB: "626",
+    format: "MXFP4",
     licence: "Amazon Ergo Open-Weights License",
     image: "workshop",
     hint: "Use Amazon Bedrock from your laptop or serve the weights on a multi-GPU system.",
@@ -22,8 +24,10 @@ export const models = {
     quant: "mlx-community/Inkling-Small-mlx-4bit",
     params: "276B · 12B active",
     inputs: "Text, image, audio",
-    size: "≈155 GB",
-    hint: "A high-memory workstation model. Even the 4-bit release needs around 155 GB of storage.",
+    baseGB: "532",
+    quantGB: "153",
+    format: "MLX 4-bit",
+    hint: "The 4-bit model needs a high-memory workstation.",
   },
   mistral: {
     name: "Mistral 7B Instruct",
@@ -35,8 +39,24 @@ export const models = {
     web: "Mistral-7B-Instruct-v0.3",
     params: "7B · dense",
     inputs: "Text",
-    size: "≈4 GB",
-    hint: "An instruction-tuned text model. The 4-bit release is a practical starting point on consumer hardware.",
+    baseGB: "14.5",
+    quantGB: "4.08",
+    gpuGB: "4.57–5.62",
+    hint: "An instruction-tuned model for longer answers and writing tasks.",
+  },
+  smol: {
+    name: "SmolLM2 360M Instruct",
+    maker: "Hugging Face",
+    repo: "HuggingFaceTB/SmolLM2-360M-Instruct",
+    quant: "Irfanuruchi/SmolLM2-360M-Instruct-MLX-4bit",
+    web: "SmolLM2-360M-Instruct",
+    params: "360M · dense",
+    inputs: "Text",
+    baseGB: "0.72",
+    quantGB: "0.21",
+    gpuGB: "0.38–0.58",
+    image: "inkling",
+    hint: "A small instruction model for quick first runs and simple prompts.",
   },
   qwen: {
     name: "Qwen3 4B",
@@ -48,8 +68,10 @@ export const models = {
     web: "Qwen3-4B",
     params: "4B · dense",
     inputs: "Text",
-    size: "≈2.5 GB",
-    hint: "The smallest download in this collection. A good first build for trying local inference.",
+    baseGB: "8.04",
+    quantGB: "2.28",
+    gpuGB: "3.43–4.33",
+    hint: "A reasoning model for multi-step questions and code.",
   },
 };
 export const recipes = {
@@ -80,7 +102,8 @@ export const recipes = {
   },
 };
 export const STARTERS = [
-  { base: "qwen", name: "Qwen3 for Mac", steps: ["quant", "mac"] },
+  { base: "smol", name: "SmolLM2 360M · 4-bit", steps: ["quant"] },
+  { base: "qwen", name: "Qwen3 4B · 4-bit", steps: ["quant"] },
   { base: "mistral", name: "Mistral 7B · 4-bit", steps: ["quant"] },
   { base: "inkling", name: "Inkling Small · 4-bit", steps: ["quant"] },
   { base: "ergo", name: "Amazon Ergo · Bedrock", steps: ["bedrock"] },
@@ -95,9 +118,20 @@ export function weightLabel(n) {
   if (n.base === "ergo") return n.quant ? "MXFP4" : "BF16";
   return n.quant ? "4-bit" : "Original precision";
 }
+export function browserWeights(base) {
+  return "mlc-ai/" + models[base].web + "-q4f16_1-MLC";
+}
+export function weightSource(n) {
+  if (!n.quant) return models[n.base].repo;
+  return models[n.base].web && !n.mac
+    ? browserWeights(n.base)
+    : models[n.base].quant;
+}
 export function targetLabel(n) {
   if (n.bedrock) return "Amazon Bedrock";
   if (n.base === "ergo") return "Self-hosted GPU server";
+  if (n.quant && !n.mac && models[n.base].web)
+    return "WebGPU or compatible server";
   return n.mac ? "Apple silicon · MLX" : "Portable";
 }
 export const emptyState = () => ({

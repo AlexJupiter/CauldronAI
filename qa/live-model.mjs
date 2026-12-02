@@ -20,7 +20,7 @@ try {
   );
   assert.equal(engineType, "function");
   await page.getByRole("link", { name: "Make a model" }).first().click();
-  await page.locator(".basecards .card").filter({hasText:"Qwen3 4B"}).getByRole("button", {name:"Use model"}).click();
+  await page.locator(".basecards .card").filter({hasText:"Qwen3 4B"}).getByRole("button", {name:/^(Use model|Start from base)$/}).click();
   await page.getByRole("button", {name:"Create baseline"}).click();
   await page.getByRole("heading", {name:"Version tree"}).waitFor();
   await page.locator('[data-act="toggle"][data-id="quant"]').click();

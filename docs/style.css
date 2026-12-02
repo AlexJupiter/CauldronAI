@@ -395,6 +395,116 @@ h3 {
 .cardfoot .icon {
   width: 14px;
 }
+.model-card {
+  display: flex;
+  flex-direction: column;
+}
+.model-card .cardbody {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+.model-card h3 {
+  margin: 0.3rem 0 0.85rem;
+  font-size: 1.24rem;
+  line-height: 1.2;
+}
+.model-card .cardmeta {
+  font-size: 0.76rem;
+  line-height: 1.4;
+}
+.model-smol > img {
+  filter: hue-rotate(70deg);
+}
+.weight-tree,
+.weight-tree ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.weight-tree {
+  border-block: 1px solid var(--rule);
+  padding: 0.9rem 0;
+  font-size: 0.88rem;
+}
+.weight-tree a {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.45rem;
+  color: inherit;
+  text-decoration: none;
+}
+.weight-tree a:hover span {
+  text-decoration: underline;
+}
+.weight-tree a strong {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.weight-tree small {
+  display: block;
+  color: var(--muted);
+  font-size: 0.77rem;
+  line-height: 1.35;
+}
+.weight-tree ul {
+  margin: 0.7rem 0 0 0.25rem;
+  padding-left: 1rem;
+  position: relative;
+}
+.weight-tree ul::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: -0.48rem;
+  width: 0.65rem;
+  height: 1.1rem;
+  border: solid #a99db7;
+  border-width: 0 0 1px 1px;
+  border-radius: 0 0 0 0.28rem;
+}
+.weight-tree ul a {
+  color: #553b79;
+}
+.model-fit,
+.size-guide,
+.larger-models > p,
+.browser-load p {
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+.size-guide {
+  margin: 0.2rem 0 1rem;
+  max-width: 760px;
+}
+.model-specs {
+  margin: 0 0 1rem;
+  font-size: 0.82rem;
+}
+.model-specs .spec {
+  margin: 0.7rem 0;
+}
+.model-card .actions {
+  margin-top: auto;
+}
+.larger-models {
+  padding: 1rem 0;
+  margin-top: 0.7rem;
+  border-top: 1px solid var(--rule);
+}
+.larger-models summary,
+.model-specs summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.larger-models .cards {
+  margin: 1rem 0;
+}
+.browser-load {
+  padding: 0 1rem 1rem;
+}
 .recipes {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

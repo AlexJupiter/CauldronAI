@@ -48,6 +48,61 @@ try {
       .locator(".hero-art")
       .evaluate((img) => img.complete && img.naturalWidth > 0),
   );
+  const cataloguePage = await browser.newPage();
+  for (const hash of ["#discover", "#base", "#chat"]) {
+    await cataloguePage.goto(origin + hash);
+    const standard = cataloguePage.locator(".standard-models .model-card");
+    await standard.first().waitFor();
+    assert.equal(await standard.count(), 3);
+    assert.deepEqual(await standard.locator("h3").allTextContents(), [
+      "SmolLM2 360M Instruct",
+      "Qwen3 4B",
+      "Mistral 7B Instruct",
+    ]);
+    assert.equal(
+      await cataloguePage
+        .locator(".larger-models .weight-tree:visible")
+        .count(),
+      0,
+    );
+    for (const c of await standard.all()) {
+      assert.equal(await c.locator(".weight-tree > li > ul > li").count(), 1);
+      assert.equal(await c.getByRole("link", { name: /GB/ }).count(), 2);
+    }
+  }
+  for (const name of [
+    "SmolLM2 360M Instruct",
+    "Qwen3 4B",
+    "Mistral 7B Instruct",
+  ]) {
+    await cataloguePage.goto(origin + "#base");
+    await cataloguePage
+      .locator(".standard-models .card")
+      .filter({ hasText: name })
+      .getByRole("button", { name: "Use 4-bit in browser" })
+      .click();
+    await cataloguePage
+      .getByRole("button", { name: "Load browser model" })
+      .waitFor();
+    await cataloguePage.getByRole("link", { name: "View lineage" }).click();
+    await cataloguePage.getByRole("heading", { name: "Version tree" }).waitFor();
+    assert.equal(await cataloguePage.locator(".node").count(), 2);
+    assert.match(
+      await cataloguePage
+        .getByRole("link", { name: "Weight source" })
+        .getAttribute("href"),
+      /mlc-ai\/.*q4f16_1-MLC$/,
+    );
+  }
+  await cataloguePage.goto(origin + "#base");
+  await cataloguePage
+    .getByText("Models for larger hardware and cloud", { exact: true })
+    .click();
+  assert.equal(
+    await cataloguePage.locator(".larger-models .weight-tree:visible").count(),
+    2,
+  );
+  await cataloguePage.close();
   const dep = await page.evaluate(
     async () => typeof (await import("./vendor/web-llm.js")).CreateMLCEngine,
   );
@@ -56,7 +111,7 @@ try {
   await page
     .locator(".basecards .card")
     .filter({ hasText: "Qwen3 4B" })
-    .getByRole("button", { name: "Use model" })
+    .getByRole("button", { name: "Start from base" })
     .click();
   await page.getByLabel("Build name").fill("QA baseline");
   await page.getByRole("button", { name: "Create baseline" }).click();

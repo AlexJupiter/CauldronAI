@@ -108,9 +108,7 @@ export function canUseWeb(node) {
 }
 export async function loadWeb(node, onProgress) {
   if (!canUseWeb(node))
-    throw Error(
-      "Choose a portable 4-bit Mistral or Qwen version to use browser inference.",
-    );
+    throw Error("Choose a 4-bit browser build from the starter models.");
   const adapter = await navigator.gpu?.requestAdapter();
   if (!adapter)
     throw Error(

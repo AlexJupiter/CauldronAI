@@ -9,6 +9,8 @@ import {
   macCommands,
   availableRecipes,
   weightLabel,
+  browserWeights,
+  weightSource,
   targetLabel,
 } from "./core.mjs";
 import { canUseWeb } from "./runtime.mjs";
@@ -47,9 +49,52 @@ function recipeCard(key, action = "recipe", applied = false) {
   const r = recipes[key];
   return `<button class="recipe" data-act="${action}" data-id="${key}"><span class="recipe-icon ${key}">${icon(r.icon)}</span><span class="recipe-copy"><small>${r.type}</small><strong>${r.name}</strong><span>${esc(r.description)}</span></span>${action === "toggle" ? `<span class="pill">${applied ? "Remove" : "Add"}</span>` : ""}</button>`;
 }
-function card(base, name, meta, act, id) {
-  return `<button class="card" data-act="${act}" data-id="${esc(id)}"><img alt="" src="./assets/${models[base].image || base}.webp" width="660" height="257"><span class="cardbody"><span class="cardmeta">${esc(meta)}</span><strong>${esc(name)}</strong><span class="cardfoot">${icon("fork")} Open lineage</span></span></button>`;
+function modelTree(base) {
+  const m = models[base];
+  const child = m.web ? browserWeights(base) : m.quant;
+  const branch = m.web ? "4-bit · WebGPU" : m.format;
+  const nodeLink = (repo, label, gb) =>
+    `<a href="https://huggingface.co/${repo}/tree/main" target="_blank" rel="noopener"><span>${label}</span><strong>≈${gb} GB</strong></a>`;
+  return `<ul class="weight-tree" aria-label="Model weight lineage"><li>
+    ${nodeLink(m.repo, "Base model", m.baseGB)}
+    <small>Publisher’s original weights</small>
+    <ul><li>${nodeLink(child, branch, m.quantGB)}
+    <small>${m.web ? "Smaller download for this browser" : "Lower-precision checkpoint"}</small></li></ul></li></ul>`;
 }
+function modelCard(base, title, action, secondary) {
+  const m = models[base];
+  return `<article class="card model-card model-${base}"><img alt="" src="./assets/${m.image || base}.webp" width="660" height="257">
+    <div class="cardbody"><span class="cardmeta">${m.maker} · ${m.params}</span>
+    <h3>${esc(title)}</h3>${modelTree(base)}
+    <p class="model-fit">${m.web ? "Estimated GPU memory: " + m.gpuGB + " GB." : m.hint}</p>
+    <details class="model-specs"><summary>Model details</summary><dl class="spec"><dt>Inputs</dt><dd>${m.inputs}</dd><dt>Licence</dt><dd>${m.licence || "Apache 2.0"}</dd></dl>${m.web ? `<p>${m.hint}</p>` : ""}</details>
+    <div class="actions">${action}${secondary || ""}</div></div></article>`;
+}
+function catalogue() {
+  const cards = STARTERS.map((s, index) => {
+    const m = models[s.base];
+    const label = m.web
+      ? "Use 4-bit in browser"
+      : s.base === "ergo"
+        ? "Open Bedrock starter"
+        : "Open MLX starter";
+    return modelCard(
+      s.base,
+      m.name,
+      btn(label, m.web ? "startchat" : "starter", index, "btn primary"),
+      btn("Start from base", "new", s.base, "link"),
+    );
+  });
+  const group = (web) =>
+    cards
+      .filter((_, i) => Boolean(models[STARTERS[i].base].web) === web)
+      .join("");
+  return `<div class="cards basecards standard-models">${group(true)}</div>
+    <details class="larger-models"><summary>Models for larger hardware and cloud</summary><p>Explore Inkling Small and Amazon Ergo with a high-memory server or a supported cloud runtime.</p>
+    <div class="cards basecards">${group(false)}</div></details>`;
+}
+const sizeGuide =
+  "The 4-bit branches run in a WebGPU browser on a 16 GB Apple silicon Mac. Weights are download sizes. GPU memory estimates include a 4,096-token context and vary by browser precision.";
 function home(state) {
   const recent = [...state.nodes]
     .reverse()
@@ -64,24 +109,15 @@ function home(state) {
     ),
   ];
   return `<section class="hero"><img class="hero-art" src="./assets/workshop.webp" alt="" fetchpriority="high"><div class="hero-copy"><span class="eyebrow"><span class="tiny-line"></span> Open-weight model workshop</span><h1>Make your own<br><em>unique AI.</em></h1><p>Choose a base model, try a recipe, and see what changes with every version.</p><div class="actions"><a href="#base" class="btn lime">${icon("plus")} Make a model</a><a href="#recipes" class="btn darkghost">Explore recipes</a></div></div></section>
-  ${recent.length ? `<section class="section"><div class="sectionhead"><h2>Recently made models</h2><span class="muted">On this device</span></div><div class="cards">${recent.map((n) => card(n.base, n.name, eventLabel(n), "open", n.id)).join("")}</div></section>` : ""}
-  <section class="section"><div class="sectionhead"><h2>Starter models</h2><span class="muted">Ready to fork</span></div><div class="cards">${STARTERS.map((s, i) => card(s.base, s.name, models[s.base].maker, "starter", i)).join("")}</div></section>
+  ${recent.length ? `<section class="section"><div class="sectionhead"><h2>Recently made models</h2><span class="muted">On this device</span></div><div class="cards">${recent.map((n) => modelCard(n.base, n.name, btn("Open lineage", "open", n.id, "btn"))).join("")}</div></section>` : ""}
+  <section class="section"><div class="sectionhead"><h2>Starter models</h2></div><p class="size-guide">${sizeGuide}</p>${catalogue()}</section>
   <section class="section"><div class="sectionhead"><h2>${recentRecipes.length ? "Recently used recipes" : "Recipes"}</h2><a href="#recipes">View recipes</a></div><div class="recipes">${(recentRecipes.length ? recentRecipes : Object.keys(recipes)).map((k) => recipeCard(k)).join("")}</div></section>`;
 }
 function basePage() {
   return (
     crumbs("Make a model") +
-    heading(
-      "Choose a base model",
-      "Start a lineage with open weights. Each recipe you apply creates a version you can revisit or fork.",
-    ) +
-    `<div class="cards basecards">${Object.entries(models)
-      .map(
-        ([k, m]) =>
-          `<article class="card"><img src="./assets/${m.image || k}.webp" width="660" height="257" alt=""><div class="cardbody"><span class="cardmeta">${m.flag} ${m.region} · ${m.maker}</span><h2>${m.name}</h2><dl class="spec"><dt>Parameters</dt><dd>${m.params}</dd><dt>Inputs</dt><dd>${m.inputs}</dd><dt>4-bit weights</dt><dd>${m.size}</dd><dt>Licence</dt><dd>${m.licence || "Apache 2.0"}</dd></dl><p>${m.hint}</p><div class="actions">${btn("Use model", "new", k, "btn primary")}<a href="https://huggingface.co/${m.repo}" target="_blank" rel="noopener">Model card</a></div></div></article>`,
-      )
-      .join("")}</div>
-  <details class="panel glossary"><summary>New to open-weight models?</summary><dl><dt>Open weights</dt><dd>The learned numbers behind a model are available to download.</dd><dt>Parameters</dt><dd>These are the learned numbers. B means billion. A dense model uses the whole network for each token, while an expert model activates a subset.</dd><dt>Quantisation</dt><dd>Lower-precision weights take up less space. Running a model also needs memory for the conversation and computation.</dd><dt>Licence</dt><dd>The model cards link to the licence and its conditions for using and redistributing weights.</dd></dl></details>`
+    heading("Choose a base model", sizeGuide) +
+    catalogue()
   );
 }
 function recipesPage() {
@@ -159,7 +195,7 @@ function lineage(state, n, target) {
   )
     .map((k) => recipeCard(k, "toggle", n[k]))
     .join("")}</section>${comparison(state, n, target)}</div>
-  <div><section class="panel"><h2>Selected build</h2><dl class="spec"><dt>Base</dt><dd>${m.name}</dd><dt>Weights</dt><dd>${weightLabel(n)}</dd><dt>Target</dt><dd>${targetLabel(n)}</dd></dl><div class="actions"><a href="https://huggingface.co/${n.quant ? m.quant : m.repo}" target="_blank" rel="noopener">${n.bedrock ? "Open-weight release" : "Weight source"}</a>${btn("Export build", "manifest", n.id, "link")}</div>${n.base === "ergo" ? `<details><summary>Fine-tuning Ergo</summary><p>Fine-tune a checkpoint on multi-accelerator infrastructure with <a href="https://aws.amazon.com/sagemaker/ai/model-customization/" target="_blank" rel="noopener">Amazon SageMaker AI</a>. Training jobs and datasets are managed in your AWS account.</p></details>` : ""}${n.mac ? `<details><summary>Run this build on Mac</summary><p>${m.hint} Run in a terminal on an Apple silicon Mac. The first launch downloads weights.</p><pre>${esc(macCommands(n))}</pre></details>` : ""}</section>${record(state, n)}</div></div>`
+  <div><section class="panel"><h2>Selected build</h2><dl class="spec"><dt>Base</dt><dd>${m.name}</dd><dt>Weights</dt><dd>${weightLabel(n)}</dd><dt>Target</dt><dd>${targetLabel(n)}</dd></dl><div class="actions"><a href="https://huggingface.co/${weightSource(n)}" target="_blank" rel="noopener">${n.bedrock ? "Open-weight release" : "Weight source"}</a>${btn("Export build", "manifest", n.id, "link")}</div>${n.base === "ergo" ? `<details><summary>Fine-tuning Ergo</summary><p>Fine-tune a checkpoint on multi-accelerator infrastructure with <a href="https://aws.amazon.com/sagemaker/ai/model-customization/" target="_blank" rel="noopener">Amazon SageMaker AI</a>. Training jobs and datasets are managed in your AWS account.</p></details>` : ""}${n.mac ? `<details><summary>Run this build on Mac</summary><p>${m.hint} Run in a terminal on an Apple silicon Mac. The first launch downloads weights.</p><pre>${esc(macCommands(n))}</pre></details>` : ""}</section>${record(state, n)}</div></div>`
   );
 }
 function chatPage(state, n, ready, busy) {
@@ -170,7 +206,8 @@ function chatPage(state, n, ready, busy) {
         "Chat with a model",
         "Choose a starter to open its own conversation, or make a model from scratch.",
       ) +
-      `<div class="cards">${STARTERS.map((s, i) => card(s.base, s.name, models[s.base].maker, "startchat", i)).join("")}</div>`
+      `<p class="size-guide">${sizeGuide}</p>` +
+      catalogue()
     );
   const messages = state.messages[n.id] || [];
   return (
@@ -185,13 +222,13 @@ function chatPage(state, n, ready, busy) {
           `<a href="#chat/${v.id}" data-search="${esc((v.name + " " + models[v.base].name + " " + eventLabel(v)).toLowerCase())}" class="${v.id === n.id ? "active" : ""}"><b>${esc(v.name)}</b><small>${esc(eventLabel(v))} · ${v.id.slice(0, 6)}</small></a>`,
       )
       .join("")}</div></aside>
-  <section class="panel chatbox"><div class="sectionhead"><div><h2>${esc(n.name)}</h2><a href="#lineage/${n.id}">View lineage</a></div>${btn(ready ? "Runtime connected" : "Connect runtime", "connect", n.id)}</div>${n.bedrock ? `<p class="muted">Messages go to Amazon Bedrock and use your AWS account.</p>` : ""}<div class="messages">${messages.length ? messages.map((m) => `<div class="bubble ${m.role}"><b>${m.role === "user" ? "You" : esc(n.name)}</b><p>${esc(m.content)}</p></div>`).join("") : `<p class="emptychat">${ready ? "Send your first message." : "Connect a runtime to send your first message."}</p>`}</div><form id="chat-form"><label>Message<textarea id="prompt" rows="2" maxlength="16000" required placeholder="Ask your model a question…"></textarea></label><div class="sendrow">${busy ? btn("Stop", "stop") : ""}<button type="submit" class="btn primary" ${busy ? "disabled" : ""}>${busy ? "Working…" : "Send message"}</button></div></form>${n.base === "ergo" && messages.length ? `<details><summary>Use replies for fine-tuning</summary><p>Export this conversation as one chat-format JSONL example. Review it before adding it to a training dataset.</p>${btn("Export training example", "exportexample", n.id)}</details>` : ""}</section></div>`
+  <section class="panel chatbox"><div class="sectionhead"><div><h2>${esc(n.name)}</h2><a href="#lineage/${n.id}">View lineage</a></div>${btn(ready ? "Runtime connected" : "Connect runtime", "connect", n.id)}</div>${n.bedrock ? `<p class="muted">Messages go to Amazon Bedrock and use your AWS account.</p>` : ""}${canUseWeb(n) && !ready ? `<div class="browser-load"><p>Download ≈${models[n.base].quantGB} GB once. The model runs on this device with WebGPU.</p>${btn("Load browser model", "webdialog", n.id, "btn primary")}</div>` : ""}<div class="messages">${messages.length ? messages.map((m) => `<div class="bubble ${m.role}"><b>${m.role === "user" ? "You" : esc(n.name)}</b><p>${esc(m.content)}</p></div>`).join("") : `<p class="emptychat">${ready ? "Send your first message." : "Connect a runtime to send your first message."}</p>`}</div><form id="chat-form"><label>Message<textarea id="prompt" rows="2" maxlength="16000" required placeholder="Ask your model a question…"></textarea></label><div class="sendrow">${busy ? btn("Stop", "stop") : ""}<button type="submit" class="btn primary" ${busy ? "disabled" : ""}>${busy ? "Working…" : "Send message"}</button></div></form>${n.base === "ergo" && messages.length ? `<details><summary>Use replies for fine-tuning</summary><p>Export this conversation as one chat-format JSONL example. Review it before adding it to a training dataset.</p>${btn("Export training example", "exportexample", n.id)}</details>` : ""}</section></div>`
   );
 }
 function connectView(n, ready) {
   const m = models[n.base];
   return `<h2 id="modal-title">Connect a runtime</h2><p>${esc(n.name)} · ${weightLabel(n)} · ${targetLabel(n)}</p>${ready ? `<p class="notice">Connected to ${esc(ready.label)}</p>${btn("Disconnect", "disconnect")}` : ""}
-  ${canUseWeb(n) ? `<div class="connection"><h3>Run in this browser</h3><p>Download approximately ${m.size.replace("≈", "")} of weights the first time. WebGPU runs the model on this device.</p>${btn("Load browser model", "loadweb", n.id, "btn primary")}</div>` : ""}
+  ${canUseWeb(n) ? `<div class="connection"><h3>Run in this browser</h3><p>Download approximately ${m.quantGB} GB of weights the first time. WebGPU runs the model on this device.</p>${btn("Load browser model", "loadweb", n.id, "btn primary")}</div>` : ""}
   ${n.bedrock ? `<div class="connection"><h3>Connect to Amazon Bedrock</h3><p>Chat history and evaluation prompts go to AWS using your account. Connecting only pairs the bridge. Sending a message or running the three evaluation prompts incurs AWS usage.</p><details><summary>Set up the local bridge</summary><p>Download the <a href="./ergo-bridge.mjs" download>CauldronAI bridge</a>. Set <code>AWS_BEARER_TOKEN_BEDROCK</code> in your terminal, then run the downloaded file with Node.js 22 or later.</p><pre>node ~/Downloads/ergo-bridge.mjs</pre><p>The bridge prints a pairing code. <a href="https://github.com/AlexJupiter/CauldronAI#amazon-ergo" target="_blank" rel="noopener">Setup and AWS permissions</a></p></details><label>Bridge pairing code<input id="paircode" type="password" autocomplete="off"></label>${btn("Pair with Bedrock bridge", "pairbedrock", n.id, "btn primary")}</div>` : `<div class="connection"><h3>Use a local model server</h3><p>${n.base === "ergo" ? "Connect to an OpenAI-compatible GPU server through a local port forward. Select the Ergo checkpoint shown for this build." : 'Start an OpenAI-compatible server on this computer with the matching weights. Enable CORS for this site and use authentication where supported. <a href="https://lmstudio.ai/docs/developer/core/server/settings" target="_blank" rel="noopener">LM Studio setup</a>'}</p><label>Server address<input id="endpoint" value="http://127.0.0.1:1234/v1" type="url"></label><label>Server token (if required)<input id="token" type="password" autocomplete="off"></label>${btn("Find installed models", "findmodels", n.id)}<div id="bindmodels"></div></div>`}<div id="progress" role="status"></div>`;
 }
 export {

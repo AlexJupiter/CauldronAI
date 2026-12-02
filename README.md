@@ -2,11 +2,11 @@
 
 [Open the workshop](https://alexjupiter.github.io/CauldronAI/)
 
-Build a lineage of open-weight model configurations. Start with Inkling Small, Mistral 7B Instruct, Qwen3 4B or Amazon Ergo. Each recipe addition, removal or fork creates a new version. Select two versions to compare weights, runtime targets and evaluation results.
+Build a lineage of open-weight model configurations. The default 16 GB Apple silicon catalogue offers SmolLM2 360M, Qwen3 4B and Mistral 7B Instruct. Open **Models for larger hardware and cloud** to explore Inkling Small and Amazon Ergo. Each recipe addition, removal or fork creates a new version. Select two versions to compare weights, runtime targets and evaluation results.
 
 ## Run a model
 
-Open **Discover → Mistral 7B · 4-bit → Chat → Connect runtime → Load browser model**. The first run downloads several gigabytes and needs a WebGPU-capable browser with enough GPU memory. Portable 4-bit Qwen3 and Mistral builds use WebLLM 0.2.85. The Mac recipe targets MLX on Apple silicon. Inkling Small requires a substantially larger machine.
+Choose **Use 4-bit in browser → Load browser model**. Each default card links the original weights to the smaller WebGPU download. Its GPU memory estimate uses the 4,096-token context and both 16-bit and 32-bit compute entries in the [WebLLM 0.2.85 registry](https://github.com/mlc-ai/web-llm/blob/v0.2.85/src/config.ts). Use a WebGPU-enabled browser with available unified memory. To fork the publisher’s original weights, choose **Start from base**. The Mac recipe switches the runtime to native MLX.
 
 For a local runtime, start an OpenAI-compatible server on loopback with the weights and precision shown in the build. Enable CORS for the workshop and configure authentication if available. Use **Connect runtime → Find installed models** and confirm the matching checkpoint. The app uses `GET /v1/models` and `POST /v1/chat/completions`. The server address and token stay in memory. MLX launch commands and the upstream weight source are available from the selected Mac build.
 

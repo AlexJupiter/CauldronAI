@@ -13,6 +13,7 @@ import {
   eventLabel,
   checkConfig,
   weightLabel,
+  weightSource,
   targetLabel,
 } from "./core.mjs";
 import {
@@ -461,17 +462,8 @@ async function handle(act, id) {
       format: "cauldronai.build.v1",
       name: n.name,
       base: models[n.base].repo,
-      weights: n.bedrock
-        ? "AWS-managed"
-        : n.quant
-          ? models[n.base].quant
-          : models[n.base].repo,
-      target:
-        n.base === "ergo"
-          ? targetLabel(n)
-          : n.mac
-            ? "Apple silicon / MLX"
-            : "Portable",
+      weights: n.bedrock ? "AWS-managed" : weightSource(n),
+      target: targetLabel(n),
       ancestry,
       checks: checkConfig(n, state.nodes),
       evaluation: state.reports[n.id] || null,
@@ -507,6 +499,10 @@ async function handle(act, id) {
       button.disabled = false;
     }
     return;
+  }
+  if (act === "webdialog" && n) {
+    connect(n);
+    act = "loadweb";
   }
   if (act === "loadweb" && n) {
     if (busy) return;
