@@ -67,12 +67,20 @@ export function localRuntime(node, url, token, model) {
   const endpoint = parseLocalEndpoint(url);
   return {
     key: fingerprint(node),
-    label: "Local server · " + model,
+    label: (node.bedrock ? "Amazon Bedrock · " : "Local server · ") + model,
     async complete(messages, max_tokens, temperature, signal) {
       const result = await serverRequest(
         endpoint + "/chat/completions",
         token,
-        { model, messages, max_tokens, temperature, stream: false },
+        node.base === "ergo"
+          ? {
+              model,
+              messages,
+              max_completion_tokens: 8192,
+              reasoning_effort: "low",
+              stream: false,
+            }
+          : { model, messages, max_tokens, temperature, stream: false },
         signal,
       );
       const output = result.choices?.[0]?.message?.content;
@@ -84,6 +92,16 @@ export function localRuntime(node, url, token, model) {
     },
     async close() {},
   };
+}
+export async function pairBedrock(node, code) {
+  const url = "http://127.0.0.1:4317/v1";
+  const models = await listLocal(url, code);
+  const profile = models.find((id) =>
+    ["global.amazon.ergo-1.0", "us.amazon.ergo-1.0"].includes(id),
+  );
+  if (!node.bedrock || !profile)
+    throw Error("The bridge must serve an Amazon Ergo 1.0 Bedrock profile.");
+  return localRuntime(node, url, code, profile);
 }
 export function canUseWeb(node) {
   return Boolean(node.quant && !node.mac && models[node.base]?.web);

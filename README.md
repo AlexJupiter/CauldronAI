@@ -2,7 +2,7 @@
 
 [Open the workshop](https://alexjupiter.github.io/CauldronAI/)
 
-Build a lineage of open-weight model configurations. Start with Inkling Small, Mistral 7B Instruct or Qwen3 4B. Each recipe addition, removal or fork creates a new version. Select two versions to compare weights, runtime targets and evaluation results.
+Build a lineage of open-weight model configurations. Start with Inkling Small, Mistral 7B Instruct, Qwen3 4B or Amazon Ergo. Each recipe addition, removal or fork creates a new version. Select two versions to compare weights, runtime targets and evaluation results.
 
 ## Run a model
 
@@ -11,6 +11,25 @@ Open **Discover → Mistral 7B · 4-bit → Chat → Connect runtime → Load br
 For a local runtime, start an OpenAI-compatible server on loopback with the weights and precision shown in the build. Enable CORS for the workshop and configure authentication if available. Use **Connect runtime → Find installed models** and confirm the matching checkpoint. The app uses `GET /v1/models` and `POST /v1/chat/completions`. The server address and token stay in memory. MLX launch commands and the upstream weight source are available from the selected Mac build.
 
 Quantisation recipes select published 4-bit artifacts. The app does not train models or upload weights. The browser runner uses the corresponding MLC checkpoint, while Mac commands use the MLX checkpoint. Model conversations in this release accept text.
+
+## Amazon Ergo
+
+[Open Amazon Ergo](https://alexjupiter.github.io/CauldronAI/#ergo) and choose **Open Bedrock starter → Chat → Connect runtime**. The starter uses Amazon's managed Ergo 1.0 inference profile. Chats and explicit evaluation runs are sent to AWS and billed to the connected AWS account. Creating a build, forking, and pairing the bridge do not call AWS.
+
+1. Obtain a Bedrock API key for an account allowed to invoke Ergo in **us-west-2**. Follow [AWS's model access instructions](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-ergo-1-0.html). The default is the global cross-Region profile. To use the US profile, set `ERGO_PROFILE=us.amazon.ergo-1.0` in the bridge environment.
+2. Download [ergo-bridge.mjs](https://alexjupiter.github.io/CauldronAI/ergo-bridge.mjs). With Node.js 22+ on your Mac, set the AWS key locally and run the bridge. In the default macOS zsh shell:
+
+   ```zsh
+   read -rs 'AWS_BEARER_TOKEN_BEDROCK?Bedrock API key: '; echo
+   export AWS_BEARER_TOKEN_BEDROCK
+   node ~/Downloads/ergo-bridge.mjs
+   ```
+
+3. Enter the **bridge pairing code** printed in the terminal into the workshop. If the browser asks for local network access, allow it for the workshop. The bridge listens on `127.0.0.1:4317` and sends chat requests to the Bedrock runtime. The AWS key stays in the terminal process environment. If AWS rejects a request, check the terminal for the HTTP status. Press **Ctrl-C** to stop the bridge.
+
+The self-hosted baseline points to [BF16 weights](https://huggingface.co/Amazon-FMR/Ergo-bf16). Its quantisation recipe selects the official [626 GB MXFP4 checkpoint](https://huggingface.co/Amazon-FMR/Ergo). Choose **Make a model → Amazon Ergo** for that path. Connect a compatible GPU server through a loopback port forward with CORS enabled for the workshop. The Bedrock starter uses AWS-managed precision. The checkpoint is distributed under the [Amazon Ergo Open-Weights License](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-ergo-1-0-license.html).
+
+To prepare local fine-tuning data, open a completed Ergo conversation and choose **Use replies for fine-tuning → Export training example**. Each export is one JSONL record containing the user and assistant messages. Review examples before training. Training Ergo itself requires separate multi-accelerator infrastructure. AWS offers [SageMaker AI model customization](https://aws.amazon.com/sagemaker/ai/model-customization/).
 
 ## Evaluations and storage
 

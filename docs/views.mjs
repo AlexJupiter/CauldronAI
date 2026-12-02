@@ -7,6 +7,9 @@ import {
   checkConfig,
   cases,
   macCommands,
+  availableRecipes,
+  weightLabel,
+  targetLabel,
 } from "./core.mjs";
 import { canUseWeb } from "./runtime.mjs";
 const entities = {
@@ -45,7 +48,7 @@ function recipeCard(key, action = "recipe", applied = false) {
   return `<button class="recipe" data-act="${action}" data-id="${key}"><span class="recipe-icon ${key}">${icon(r.icon)}</span><span class="recipe-copy"><small>${r.type}</small><strong>${r.name}</strong><span>${esc(r.description)}</span></span>${action === "toggle" ? `<span class="pill">${applied ? "Remove" : "Add"}</span>` : ""}</button>`;
 }
 function card(base, name, meta, act, id) {
-  return `<button class="card" data-act="${act}" data-id="${esc(id)}"><img alt="" src="./assets/${base}.webp" width="660" height="257"><span class="cardbody"><span class="cardmeta">${esc(meta)}</span><strong>${esc(name)}</strong><span class="cardfoot">${icon("fork")} Open lineage</span></span></button>`;
+  return `<button class="card" data-act="${act}" data-id="${esc(id)}"><img alt="" src="./assets/${models[base].image || base}.webp" width="660" height="257"><span class="cardbody"><span class="cardmeta">${esc(meta)}</span><strong>${esc(name)}</strong><span class="cardfoot">${icon("fork")} Open lineage</span></span></button>`;
 }
 function home(state) {
   const recent = [...state.nodes]
@@ -75,16 +78,16 @@ function basePage() {
     `<div class="cards basecards">${Object.entries(models)
       .map(
         ([k, m]) =>
-          `<article class="card"><img src="./assets/${k}.webp" width="660" height="257" alt=""><div class="cardbody"><span class="cardmeta">${m.flag} ${m.region} · ${m.maker}</span><h2>${m.name}</h2><dl class="spec"><dt>Parameters</dt><dd>${m.params}</dd><dt>Inputs</dt><dd>${m.inputs}</dd><dt>4-bit weights</dt><dd>${m.size}</dd><dt>Licence</dt><dd>Apache 2.0</dd></dl><p>${m.hint}</p><div class="actions">${btn("Use model", "new", k, "btn primary")}<a href="https://huggingface.co/${m.repo}" target="_blank" rel="noopener">Model card</a></div></div></article>`,
+          `<article class="card"><img src="./assets/${m.image || k}.webp" width="660" height="257" alt=""><div class="cardbody"><span class="cardmeta">${m.flag} ${m.region} · ${m.maker}</span><h2>${m.name}</h2><dl class="spec"><dt>Parameters</dt><dd>${m.params}</dd><dt>Inputs</dt><dd>${m.inputs}</dd><dt>4-bit weights</dt><dd>${m.size}</dd><dt>Licence</dt><dd>${m.licence || "Apache 2.0"}</dd></dl><p>${m.hint}</p><div class="actions">${btn("Use model", "new", k, "btn primary")}<a href="https://huggingface.co/${m.repo}" target="_blank" rel="noopener">Model card</a></div></div></article>`,
       )
       .join("")}</div>
-  <details class="panel glossary"><summary>New to open-weight models?</summary><dl><dt>Open weights</dt><dd>The learned numbers behind a model are available to download.</dd><dt>Parameters</dt><dd>These are the learned numbers. B means billion. A dense model uses the whole network for each token, while an expert model activates a subset.</dd><dt>Quantisation</dt><dd>Lower-precision weights take up less space. Running a model also needs memory for the conversation and computation.</dd><dt>Apache 2.0</dt><dd>The model cards link to the licence and its conditions for using and redistributing weights.</dd></dl></details>`
+  <details class="panel glossary"><summary>New to open-weight models?</summary><dl><dt>Open weights</dt><dd>The learned numbers behind a model are available to download.</dd><dt>Parameters</dt><dd>These are the learned numbers. B means billion. A dense model uses the whole network for each token, while an expert model activates a subset.</dd><dt>Quantisation</dt><dd>Lower-precision weights take up less space. Running a model also needs memory for the conversation and computation.</dd><dt>Licence</dt><dd>The model cards link to the licence and its conditions for using and redistributing weights.</dd></dl></details>`
   );
 }
 function recipesPage() {
   return (
     crumbs("Recipes") +
-    heading("Recipes", "Reusable changes you can apply to any model lineage.") +
+    heading("Recipes", "Choose a recipe for a compatible model lineage.") +
     `<div class="recipes">${Object.keys(recipes)
       .map((k) => recipeCard(k))
       .join("")}</div>`
@@ -92,7 +95,7 @@ function recipesPage() {
 }
 function recipeDetail(k) {
   const r = recipes[k];
-  return `<span class="recipe-icon ${k}">${icon(r.icon)}</span><h2 id="modal-title">${r.name}</h2><p>${r.description}</p><h3>What changes</h3><p>${r.tradeoff}</p><a class="btn primary" href="#base">Choose a base model</a>`;
+  return `<span class="recipe-icon ${k}">${icon(r.icon)}</span><h2 id="modal-title">${r.name}</h2><p>${r.description}</p><h3>What changes</h3><p>${r.tradeoff}</p><a class="btn primary" href="${k === "bedrock" ? "#ergo" : "#base"}">${k === "bedrock" ? "Open Amazon Ergo" : "Choose a base model"}</a>`;
 }
 function tree(state, n) {
   const nodes = family(state.nodes, n),
@@ -128,8 +131,6 @@ function comparison(state, n, target) {
     options.find((v) => v.id === target) ||
     options.find((v) => v.id === n.parent) ||
     options[0];
-  const mark = (x) => (x ? "4-bit" : "Original"),
-    env = (x) => (x ? "Mac · MLX" : "Portable");
   const report = (v) => {
     const r = state.reports[v.id];
     return r
@@ -141,8 +142,8 @@ function comparison(state, n, target) {
       : "Pending";
   };
   const rows = [
-    ["Weights", mark(other.quant), mark(n.quant)],
-    ["Runtime target", env(other.mac), env(n.mac)],
+    ["Weights", weightLabel(other), weightLabel(n)],
+    ["Runtime target", targetLabel(other), targetLabel(n)],
     ["Model tests", report(other), report(n)],
   ];
   return `<section class="panel"><h2>Compare versions</h2><label>Compare this version with<select id="compare">${options.map((v, i) => `<option value="${v.id}" ${v.id === other.id ? "selected" : ""}>${esc(v.name)} · ${esc(eventLabel(v))} · ${v.id.slice(0, 6)}</option>`).join("")}</select></label><div class="table-wrap"><table><thead><tr><th></th><th>${esc(other.name)}</th><th>${esc(n.name)} (selected)</th></tr></thead><tbody>${rows.map((row) => `<tr>${row.map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div></section>`;
@@ -153,12 +154,12 @@ function lineage(state, n, target) {
     crumbs("Model lineage") +
     `<div class="heading wide"><div><div class="kicker">${esc(m.name)} / Model lineage</div><h1>${esc(n.name)}</h1></div><div class="actions">${btn("Share build", "share", n.id)}${btn("Fork version", "fork", n.id, "btn", "fork")}<a class="btn primary" href="#chat/${n.id}">${icon("chat")} Chat</a></div></div>
   <section class="panel treemain"><div class="sectionhead"><h2>Version tree</h2><span class="muted">${family(state.nodes, n).length} versions</span></div>${tree(state, n)}</section>
-  <div class="split"><div><section class="panel"><h2>Change this version</h2><p>Adding or removing a recipe creates a child of the selected version.</p>${Object.keys(
-    recipes,
+  <div class="split"><div><section class="panel"><h2>Change this version</h2><p>Adding or removing a recipe creates a child of the selected version.</p>${availableRecipes(
+    n,
   )
     .map((k) => recipeCard(k, "toggle", n[k]))
     .join("")}</section>${comparison(state, n, target)}</div>
-  <div><section class="panel"><h2>Selected build</h2><dl class="spec"><dt>Base</dt><dd>${m.name}</dd><dt>Weights</dt><dd>${n.quant ? "4-bit" : "Original precision"}</dd><dt>Target</dt><dd>${n.mac ? "Apple silicon · MLX" : "Portable"}</dd></dl><div class="actions"><a href="https://huggingface.co/${n.quant ? m.quant : m.repo}" target="_blank" rel="noopener">Weight source</a>${btn("Export build", "manifest", n.id, "link")}</div>${n.mac ? `<details><summary>Run this build on Mac</summary><p>${m.hint} Run in a terminal on an Apple silicon Mac. The first launch downloads weights.</p><pre>${esc(macCommands(n))}</pre></details>` : ""}</section>${record(state, n)}</div></div>`
+  <div><section class="panel"><h2>Selected build</h2><dl class="spec"><dt>Base</dt><dd>${m.name}</dd><dt>Weights</dt><dd>${weightLabel(n)}</dd><dt>Target</dt><dd>${targetLabel(n)}</dd></dl><div class="actions"><a href="https://huggingface.co/${n.quant ? m.quant : m.repo}" target="_blank" rel="noopener">${n.bedrock ? "Open-weight release" : "Weight source"}</a>${btn("Export build", "manifest", n.id, "link")}</div>${n.base === "ergo" ? `<details><summary>Fine-tuning Ergo</summary><p>Fine-tune a checkpoint on multi-accelerator infrastructure with <a href="https://aws.amazon.com/sagemaker/ai/model-customization/" target="_blank" rel="noopener">Amazon SageMaker AI</a>. Training jobs and datasets are managed in your AWS account.</p></details>` : ""}${n.mac ? `<details><summary>Run this build on Mac</summary><p>${m.hint} Run in a terminal on an Apple silicon Mac. The first launch downloads weights.</p><pre>${esc(macCommands(n))}</pre></details>` : ""}</section>${record(state, n)}</div></div>`
   );
 }
 function chatPage(state, n, ready, busy) {
@@ -184,14 +185,14 @@ function chatPage(state, n, ready, busy) {
           `<a href="#chat/${v.id}" data-search="${esc((v.name + " " + models[v.base].name + " " + eventLabel(v)).toLowerCase())}" class="${v.id === n.id ? "active" : ""}"><b>${esc(v.name)}</b><small>${esc(eventLabel(v))} · ${v.id.slice(0, 6)}</small></a>`,
       )
       .join("")}</div></aside>
-  <section class="panel chatbox"><div class="sectionhead"><div><h2>${esc(n.name)}</h2><a href="#lineage/${n.id}">View lineage</a></div>${btn(ready ? "Runtime connected" : "Connect runtime", "connect", n.id)}</div><div class="messages">${messages.length ? messages.map((m) => `<div class="bubble ${m.role}"><b>${m.role === "user" ? "You" : esc(n.name)}</b><p>${esc(m.content)}</p></div>`).join("") : `<p class="emptychat">${ready ? "Send your first message." : "Connect a runtime to send your first message."}</p>`}</div><form id="chat-form"><label>Message<textarea id="prompt" rows="2" maxlength="16000" required placeholder="Ask your model a question…"></textarea></label><div class="sendrow">${busy ? btn("Stop", "stop") : ""}<button type="submit" class="btn primary" ${busy ? "disabled" : ""}>${busy ? "Working…" : "Send message"}</button></div></form></section></div>`
+  <section class="panel chatbox"><div class="sectionhead"><div><h2>${esc(n.name)}</h2><a href="#lineage/${n.id}">View lineage</a></div>${btn(ready ? "Runtime connected" : "Connect runtime", "connect", n.id)}</div>${n.bedrock ? `<p class="muted">Messages go to Amazon Bedrock and use your AWS account.</p>` : ""}<div class="messages">${messages.length ? messages.map((m) => `<div class="bubble ${m.role}"><b>${m.role === "user" ? "You" : esc(n.name)}</b><p>${esc(m.content)}</p></div>`).join("") : `<p class="emptychat">${ready ? "Send your first message." : "Connect a runtime to send your first message."}</p>`}</div><form id="chat-form"><label>Message<textarea id="prompt" rows="2" maxlength="16000" required placeholder="Ask your model a question…"></textarea></label><div class="sendrow">${busy ? btn("Stop", "stop") : ""}<button type="submit" class="btn primary" ${busy ? "disabled" : ""}>${busy ? "Working…" : "Send message"}</button></div></form>${n.base === "ergo" && messages.length ? `<details><summary>Use replies for fine-tuning</summary><p>Export this conversation as one chat-format JSONL example. Review it before adding it to a training dataset.</p>${btn("Export training example", "exportexample", n.id)}</details>` : ""}</section></div>`
   );
 }
 function connectView(n, ready) {
   const m = models[n.base];
-  return `<h2 id="modal-title">Connect a runtime</h2><p>${esc(n.name)} · ${n.quant ? "4-bit" : "Original precision"} · ${n.mac ? "MLX on Mac" : "Portable"}</p>${ready ? `<p class="notice">Connected to ${esc(ready.label)}</p>${btn("Disconnect", "disconnect")}` : ""}
+  return `<h2 id="modal-title">Connect a runtime</h2><p>${esc(n.name)} · ${weightLabel(n)} · ${targetLabel(n)}</p>${ready ? `<p class="notice">Connected to ${esc(ready.label)}</p>${btn("Disconnect", "disconnect")}` : ""}
   ${canUseWeb(n) ? `<div class="connection"><h3>Run in this browser</h3><p>Download approximately ${m.size.replace("≈", "")} of weights the first time. WebGPU runs the model on this device.</p>${btn("Load browser model", "loadweb", n.id, "btn primary")}</div>` : ""}
-  <div class="connection"><h3>Use a local model server</h3><p>Start an OpenAI-compatible server on this computer with the matching weights. Enable CORS for this site and use authentication where supported. <a href="https://lmstudio.ai/docs/developer/core/server/settings" target="_blank" rel="noopener">LM Studio setup</a></p><label>Server address<input id="endpoint" value="http://127.0.0.1:1234/v1" type="url"></label><label>Server token (if required)<input id="token" type="password" autocomplete="off"></label>${btn("Find installed models", "findmodels", n.id)}<div id="bindmodels"></div></div><div id="progress" role="status"></div>`;
+  ${n.bedrock ? `<div class="connection"><h3>Connect to Amazon Bedrock</h3><p>Chat history and evaluation prompts go to AWS using your account. Connecting only pairs the bridge. Sending a message or running the three evaluation prompts incurs AWS usage.</p><details><summary>Set up the local bridge</summary><p>Download the <a href="./ergo-bridge.mjs" download>CauldronAI bridge</a>. Set <code>AWS_BEARER_TOKEN_BEDROCK</code> in your terminal, then run the downloaded file with Node.js 22 or later.</p><pre>node ~/Downloads/ergo-bridge.mjs</pre><p>The bridge prints a pairing code. <a href="https://github.com/AlexJupiter/CauldronAI#amazon-ergo" target="_blank" rel="noopener">Setup and AWS permissions</a></p></details><label>Bridge pairing code<input id="paircode" type="password" autocomplete="off"></label>${btn("Pair with Bedrock bridge", "pairbedrock", n.id, "btn primary")}</div>` : `<div class="connection"><h3>Use a local model server</h3><p>${n.base === "ergo" ? "Connect to an OpenAI-compatible GPU server through a local port forward. Select the Ergo checkpoint shown for this build." : 'Start an OpenAI-compatible server on this computer with the matching weights. Enable CORS for this site and use authentication where supported. <a href="https://lmstudio.ai/docs/developer/core/server/settings" target="_blank" rel="noopener">LM Studio setup</a>'}</p><label>Server address<input id="endpoint" value="http://127.0.0.1:1234/v1" type="url"></label><label>Server token (if required)<input id="token" type="password" autocomplete="off"></label>${btn("Find installed models", "findmodels", n.id)}<div id="bindmodels"></div></div>`}<div id="progress" role="status"></div>`;
 }
 export {
   esc,

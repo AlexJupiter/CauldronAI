@@ -169,6 +169,50 @@ try {
       "Mobile overflow on " + hash,
     );
   }
+  await page.goto(origin + "#ergo");
+  await page.getByRole("button", { name: "Open Bedrock starter" }).click();
+  await page.getByRole("heading", { name: "Amazon Ergo · Bedrock" }).waitFor();
+  await page
+    .locator(".heading")
+    .getByRole("link", { name: "Chat", exact: true })
+    .click();
+  const profile = "global.amazon.ergo-1.0",
+    ergoRequests = [];
+  await page.route("http://127.0.0.1:4317/v1/**", async (route) => {
+    const req = route.request();
+    const headers = {
+      "Access-Control-Allow-Origin": "*",
+      "Access-Control-Allow-Headers": "authorization,content-type",
+      "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
+    };
+    if (req.method() === "OPTIONS")
+      return route.fulfill({ status: 204, headers });
+    assert.equal(req.headers().authorization, "Bearer pairing-test");
+    if (req.method() === "GET")
+      return route.fulfill({ headers, json: { data: [{ id: profile }] } });
+    ergoRequests.push(req.postDataJSON());
+    return route.fulfill({
+      headers,
+      json: { choices: [{ message: { content: "Ergo test answer" } }] },
+    });
+  });
+  await page.getByRole("button", { name: "Connect runtime" }).click();
+  await page.getByLabel("Bridge pairing code").fill("pairing-test");
+  await page.getByRole("button", { name: "Pair with Bedrock bridge" }).click();
+  await page.getByRole("button", { name: "Runtime connected" }).waitFor();
+  assert.equal(ergoRequests.length, 0);
+  await page.getByLabel("Message", { exact: true }).fill("Hello Ergo");
+  await page.getByRole("button", { name: "Send message" }).click();
+  await page.getByText("Ergo test answer", { exact: true }).waitFor();
+  assert.equal(ergoRequests[0].model, profile);
+  await page.getByText("Use replies for fine-tuning").click();
+  const example = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export training example" }).click();
+  const row = JSON.parse(await readFile(await (await example).path(), "utf8"));
+  assert.deepEqual(row.messages, [
+    { role: "user", content: "Hello Ergo" },
+    { role: "assistant", content: "Ergo test answer" },
+  ]);
   assert.deepEqual(errors, []);
   console.log(
     "Passed browser release checks for build, lineage, fork, persistence, runtime, evaluations, chat, backups and phone layout.",

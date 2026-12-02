@@ -12,10 +12,13 @@ import {
   grade,
   eventLabel,
   checkConfig,
+  weightLabel,
+  targetLabel,
 } from "./core.mjs";
 import {
   listLocal,
   localRuntime,
+  pairBedrock,
   loadWeb,
   parseLocalEndpoint,
 } from "./runtime.mjs";
@@ -83,10 +86,10 @@ async function mutate(fn) {
   };
   return navigator.locks ? navigator.locks.request(storeLock, write) : write();
 }
-function saveFile(filename, data) {
+function saveFile(filename, data, type = "application/json") {
   const blob = new Blob(
       [typeof data === "string" ? data : JSON.stringify(data, null, 2)],
-      { type: "application/json" },
+      { type },
     ),
     url = URL.createObjectURL(blob),
     a = document.createElement("a");
@@ -109,7 +112,10 @@ function render() {
   current =
     state.nodes.find((v) => v.id === raw[1]) ||
     (route === "chat" && !raw[1] ? state.nodes.at(-1) : null);
-  if (route === "build") {
+  if (route === "ergo") {
+    const starterIndex = STARTERS.findIndex((s) => s.base === "ergo");
+    main.innerHTML = `<section class="panel"><div class="kicker">Amazon Frontier Model Research</div><h1>Amazon Ergo</h1><p>Fork the 1.1T-parameter model, chat through your Amazon Bedrock account, or select a self-hosted checkpoint.</p>${btn("Open Bedrock starter", "starter", starterIndex, "btn primary")} <a href="#base">All base models</a></section>`;
+  } else if (route === "build") {
     try {
       const chain = decodeBuild(raw[1]);
       main.innerHTML = sharedView(chain);
@@ -134,6 +140,7 @@ function render() {
       lineage: current?.name,
       chat: "Chat",
       discover: "Discover",
+      ergo: "Amazon Ergo",
     }[route] || "Workshop") + " · CauldronAI";
   for (const a of document.querySelectorAll("nav a,.topmake")) {
     if (a.hash === "#" + route || (route === "lineage" && a.hash === "#base"))
@@ -154,7 +161,7 @@ function render() {
 function sharedView(chain) {
   const leaf = chain.at(-1),
     model = models[leaf.base];
-  return `<div class="heading"><span class="kicker">Shared model lineage</span><h1>${esc(leaf.name)}</h1><p>${esc(model.name)} · ${leaf.quant ? "4-bit" : "Original precision"} · ${leaf.mac ? "Apple silicon / MLX" : "Portable"}</p></div><section class="panel"><h2>Recipe history</h2><ol>${chain.map((v) => `<li><strong>${esc(v.name)}</strong> · ${esc(eventLabel(v))}</li>`).join("")}</ol>${btn("Fork into my workspace", "sharedfork", "", "btn primary", "fork")}</section>`;
+  return `<div class="heading"><span class="kicker">Shared model lineage</span><h1>${esc(leaf.name)}</h1><p>${esc(model.name)} · ${weightLabel(leaf)} · ${targetLabel(leaf)}</p></div><section class="panel"><h2>Recipe history</h2><ol>${chain.map((v) => `<li><strong>${esc(v.name)}</strong> · ${esc(eventLabel(v))}</li>`).join("")}</ol>${btn("Fork into my workspace", "sharedfork", "", "btn primary", "fork")}</section>`;
 }
 function show(html) {
   modal.innerHTML = html;
@@ -232,7 +239,7 @@ async function newVersion(fields) {
   });
   close();
   go("lineage/" + n.id);
-  if (ready(n) && !busy) await evaluate(n);
+  if (ready(n) && !n.bedrock && !busy) await evaluate(n);
   else tell("Version saved. Configuration checked.");
   return n;
 }
@@ -292,7 +299,7 @@ async function connected(engine, n) {
   runtime = engine;
   close();
   render();
-  if (!state.reports[n.id]) await evaluate(n);
+  if (!state.reports[n.id] && !n.bedrock) await evaluate(n);
   else tell("Runtime connected.");
 }
 let draftByVersion = new Map();
@@ -437,14 +444,34 @@ async function handle(act, id) {
     tell("Shared lineage added to your workspace.");
     return;
   }
+  if (act === "exportexample" && n?.base === "ergo") {
+    const messages = state.messages[n.id];
+    if (!messages?.length || messages.at(-1).role !== "assistant")
+      throw Error("Finish an Ergo exchange before exporting.");
+    saveFile(
+      "ergo-example-" + n.id.slice(0, 8) + ".jsonl",
+      JSON.stringify({ messages }) + "\n",
+      "application/x-ndjson",
+    );
+    return;
+  }
   if (act === "manifest" && n) {
     const ancestry = buildChain(state.nodes, n);
     saveFile("cauldronai-build-" + n.id.slice(0, 8) + ".json", {
       format: "cauldronai.build.v1",
       name: n.name,
       base: models[n.base].repo,
-      weights: n.quant ? models[n.base].quant : models[n.base].repo,
-      target: n.mac ? "Apple silicon / MLX" : "Portable",
+      weights: n.bedrock
+        ? "AWS-managed"
+        : n.quant
+          ? models[n.base].quant
+          : models[n.base].repo,
+      target:
+        n.base === "ergo"
+          ? targetLabel(n)
+          : n.mac
+            ? "Apple silicon / MLX"
+            : "Portable",
       ancestry,
       checks: checkConfig(n, state.nodes),
       evaluation: state.reports[n.id] || null,
@@ -465,6 +492,20 @@ async function handle(act, id) {
     close();
     render();
     tell("Runtime disconnected.");
+    return;
+  }
+  if (act === "pairbedrock" && n?.bedrock) {
+    const button = modal.querySelector('[data-act="pairbedrock"]');
+    const code = $("#paircode").value.trim();
+    if (!code) throw Error("Enter the pairing code printed by your bridge.");
+    button.disabled = true;
+    try {
+      status("Checking the local bridge…");
+      const engine = await pairBedrock(n, code);
+      if (dialog.open && connectFor === id) await connected(engine, n);
+    } finally {
+      button.disabled = false;
+    }
     return;
   }
   if (act === "loadweb" && n) {
@@ -497,7 +538,7 @@ async function handle(act, id) {
     if (!dialog.open || connectFor !== id) return;
     localList = { url, token, items, id };
     $("#bindmodels").innerHTML =
-      `<label>Installed model<select id="installed"><option value="">Choose matching weights…</option>${items.map((s, i) => `<option value="${i}">${esc(s)}</option>`).join("")}</select></label><label class="check"><input type="checkbox" id="match">I confirm this server uses ${esc(models[n.base].name)}, ${n.quant ? "4-bit weights" : "original precision"}${n.mac ? " and MLX on Apple silicon" : ""}.</label>${btn("Connect selected model", "bind", n.id, "btn primary")}`;
+      `<label>Installed model<select id="installed"><option value="">Choose matching weights…</option>${items.map((s, i) => `<option value="${i}">${esc(s)}</option>`).join("")}</select></label><label class="check"><input type="checkbox" id="match">I confirm this server uses ${esc(models[n.base].name)}, ${weightLabel(n)}${n.mac ? " and MLX on Apple silicon" : ""}.</label>${btn("Connect selected model", "bind", n.id, "btn primary")}`;
     status("");
     return;
   }

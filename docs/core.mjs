@@ -1,4 +1,18 @@
 export const models = {
+  ergo: {
+    name: "Amazon Ergo",
+    maker: "Amazon Frontier Model Research",
+    region: "United States",
+    flag: "🇺🇸",
+    repo: "Amazon-FMR/Ergo-bf16",
+    quant: "Amazon-FMR/Ergo",
+    params: "1.1T · 55B active",
+    inputs: "Text",
+    size: "626 GB · MXFP4",
+    licence: "Amazon Ergo Open-Weights License",
+    image: "workshop",
+    hint: "Use Amazon Bedrock from your laptop or serve the weights on a multi-GPU system.",
+  },
   inkling: {
     name: "Inkling Small",
     maker: "Thinking Machines Lab",
@@ -39,6 +53,15 @@ export const models = {
   },
 };
 export const recipes = {
+  bedrock: {
+    name: "Run Ergo on Amazon Bedrock",
+    type: "Runtime",
+    icon: "cpu",
+    description:
+      "Use your AWS account to chat with Ergo and evaluate responses.",
+    tradeoff:
+      "AWS runs inference and bills your account for each request. The Mac runs a local connection to Bedrock.",
+  },
   quant: {
     name: "4-bit quantisation",
     type: "Optimisation",
@@ -60,7 +83,23 @@ export const STARTERS = [
   { base: "qwen", name: "Qwen3 for Mac", steps: ["quant", "mac"] },
   { base: "mistral", name: "Mistral 7B · 4-bit", steps: ["quant"] },
   { base: "inkling", name: "Inkling Small · 4-bit", steps: ["quant"] },
+  { base: "ergo", name: "Amazon Ergo · Bedrock", steps: ["bedrock"] },
 ];
+export function availableRecipes(n) {
+  if (n.base !== "ergo") return ["quant", "mac"];
+  if (n.bedrock) return ["bedrock"];
+  return n.quant ? ["quant"] : ["quant", "bedrock"];
+}
+export function weightLabel(n) {
+  if (n.bedrock) return "AWS-managed";
+  if (n.base === "ergo") return n.quant ? "MXFP4" : "BF16";
+  return n.quant ? "4-bit" : "Original precision";
+}
+export function targetLabel(n) {
+  if (n.bedrock) return "Amazon Bedrock";
+  if (n.base === "ergo") return "Self-hosted GPU server";
+  return n.mac ? "Apple silicon · MLX" : "Portable";
+}
 export const emptyState = () => ({
   schema: 1,
   nodes: [],
@@ -68,6 +107,7 @@ export const emptyState = () => ({
   reports: {},
 });
 export function fingerprint(n) {
+  if (n.bedrock) return "ergo/bedrock";
   return [n.base, n.quant ? "4bit" : "native", n.mac ? "mlx" : "portable"].join(
     "/",
   );
@@ -85,7 +125,7 @@ export function revision(
 ) {
   if (
     !Object.hasOwn(models, base) ||
-    !["base", "quant", "mac", "fork"].includes(change)
+    !["base", "quant", "mac", "bedrock", "fork"].includes(change)
   )
     throw Error("Unknown model or recipe.");
   const source = parent && nodes.find((n) => n.id === parent);
@@ -94,6 +134,8 @@ export function revision(
     (!parent && change !== "base")
   )
     throw Error("Select a valid parent version.");
+  if (source && change !== "fork" && !availableRecipes(source).includes(change))
+    throw Error("This recipe is unavailable for the selected build.");
   const title = String(name ?? models[base].name).trim();
   if (!title || title.length > 80)
     throw Error("Use a build name between 1 and 80 characters.");
@@ -105,6 +147,10 @@ export function revision(
     name: title,
     quant: change === "quant" ? !source.quant : Boolean(source?.quant),
     mac: change === "mac" ? !source.mac : Boolean(source?.mac),
+    ...(base === "ergo" && {
+      bedrock:
+        change === "bedrock" ? !source.bedrock : Boolean(source?.bedrock),
+    }),
     time,
   };
 }
@@ -189,7 +235,11 @@ export function restore(raw) {
     )
       throw Error("Invalid version record.");
     const node = revision(state.nodes, item);
-    if (node.quant !== item.quant || node.mac !== item.mac)
+    if (
+      node.quant !== item.quant ||
+      node.mac !== item.mac ||
+      node.bedrock !== item.bedrock
+    )
       throw Error("Invalid recipe history.");
     seen.add(node.id);
     state.nodes.push(node);
