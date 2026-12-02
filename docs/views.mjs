@@ -67,7 +67,7 @@ function modelCard(base, title, action, secondary) {
     <div class="cardbody"><span class="cardmeta">${m.maker} · ${m.params}</span>
     <h3>${esc(title)}</h3>${modelTree(base)}
     <p class="model-fit">${m.web ? "Estimated GPU memory: " + m.gpuGB + " GB." : m.hint}</p>
-    <details class="model-specs"><summary>Model details</summary><dl class="spec"><dt>Inputs</dt><dd>${m.inputs}</dd><dt>Licence</dt><dd>${m.licence || "Apache 2.0"}</dd></dl>${m.web ? `<p>${m.hint}</p>` : ""}</details>
+    <details class="model-specs"><summary>Model details</summary><dl class="spec">${m.region ? `<dt>Origin</dt><dd>${m.flag} ${m.region}</dd>` : ""}<dt>Inputs</dt><dd>${m.inputs}</dd><dt>Licence</dt><dd>${m.licence || "Apache 2.0"}</dd></dl>${m.web ? `<p>${m.hint}</p>` : ""}</details>
     <div class="actions">${action}${secondary || ""}</div></div></article>`;
 }
 function catalogue() {
@@ -94,7 +94,7 @@ function catalogue() {
     <div class="cards basecards">${group(false)}</div></details>`;
 }
 const sizeGuide =
-  "The 4-bit branches run in a WebGPU browser on a 16 GB Apple silicon Mac. Weights are download sizes. GPU memory estimates include a 4,096-token context and vary by browser precision.";
+  "Choose a 4-bit branch for a 16 GB Apple silicon Mac. Quantisation uses fewer bits per weight, so your browser only downloads the smaller model. The tree shows download sizes. The GPU memory estimate includes room for a 4,096-token conversation.";
 function home(state) {
   const recent = [...state.nodes]
     .reverse()
